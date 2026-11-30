@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ала-Бука Маркет</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<style>
+body{background:#F5F6F7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2937;padding-top:env(safe-area-inset-top,0px)}
+input,select,textarea{outline:none;background:#fff}input:focus,select:focus,textarea:focus{border-color:#16A34A}
+.up{animation:up .22s}@keyframes up{from{transform:translateY(24px);opacity:0}}
+::-webkit-scrollbar{display:none}
+</style>
+</head>
+<body class="pb-24">
+<header class="sticky top-0 z-30 bg-white shadow-sm" style="top:env(safe-area-inset-top,0px)">
+ <div class="max-w-6xl mx-auto px-3 pt-2.5 flex items-center gap-2">
+  <div data-act="home" class="flex items-center gap-2 mr-auto cursor-pointer">
+   <div class="w-9 h-9 rounded-xl bg-green-600 text-white grid place-items-center text-lg font-black">А</div>
+   <b class="text-green-700 text-lg leading-none">Ала-Бука Маркет</b></div>
+  <button data-act="auth" id="au" class="border border-gray-200 rounded-full px-4 py-1.5 text-sm font-medium max-w-[130px] truncate"></button>
+  <button data-act="add" class="hidden md:block bg-green-600 text-white rounded-full px-5 py-2 text-sm font-semibold">+ Подать объявление</button>
+ </div>
+ <div class="max-w-6xl mx-auto px-3 py-2.5 flex gap-2">
+  <div class="relative flex-1"><span class="absolute left-3 top-2.5 text-gray-400">🔍</span>
+   <input id="q" class="w-full bg-gray-100 border border-transparent rounded-full pl-9 pr-4 py-2.5 text-sm" placeholder="Поиск: Дэу Тико, бараны, участок…"></div>
+  <select id="vil" class="bg-gray-100 rounded-full px-3 text-sm w-32 shrink-0 border border-transparent"></select>
+ </div>
+ <div id="cats" class="max-w-6xl mx-auto px-3 pb-2.5 flex gap-3 overflow-x-auto"></div>
+</header>
+<main class="max-w-6xl mx-auto px-3 pt-3">
+ <div class="flex items-center justify-between mb-2.5">
+  <h2 id="ttl" class="font-bold text-lg"></h2>
+  <select id="sort" class="text-sm bg-transparent text-gray-600"><option value="0">Сначала VIP</option><option value="1">Сначала новые</option><option value="2">Сначала дешевле</option><option value="3">Сначала дороже</option></select>
+ </div>
+ <div id="feed" class="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4"></div>
+</main>
+<nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t grid grid-cols-4 text-[11px] text-gray-500 items-end" style="padding-bottom:env(safe-area-inset-bottom,0px)">
+ <button data-act="home" class="py-2 flex flex-col items-center"><span class="text-xl leading-none">⌂</span>Главная</button>
+ <button data-act="fav" data-v="fav" class="py-2 flex flex-col items-center"><span class="text-xl leading-none">♡</span>Избранное</button>
+ <button data-act="add" class="flex flex-col items-center text-green-700 font-semibold pb-1.5"><span class="w-12 h-12 -mt-5 rounded-full bg-green-600 text-white text-3xl grid place-items-center shadow-lg leading-none">+</span>Подать</button>
+ <button data-act="mine" class="py-2 flex flex-col items-center"><span class="text-xl leading-none">☺</span>Мои</button>
+</nav>
+<div id="modal" class="fixed inset-0 z-40 bg-black/50 hidden items-end md:items-center justify-center"><div id="mbox" class="up bg-white w-full md:max-w-2xl rounded-t-3xl md:rounded-3xl max-h-[92vh] overflow-y-auto"></div></div>
+<div id="toast" class="fixed left-1/2 -translate-x-1/2 z-50 bg-gray-900 text-white text-sm rounded-full px-4 py-2 hidden" style="top:calc(env(safe-area-inset-top,0px) + 12px)"></div>
+<script>
+var SBURL='https://nlgmaqmkfekfvmhposhi.supabase.co',SBKEY='sb_publishable_VkrKxRpU1c6lcQhr_ExFlQ_xMC0rTIB';
+var C=[['Все','✨'],['Транспорт','🚗'],['Недвижимость','🏠'],['Скот и сельхоз','🐄'],['Электроника','📱'],['Дом и стройка','🧱'],['Продукты','🥛'],['Услуги','🛠'],['Работа','💼'],['Одежда, дети','👕']];
+var KIND=['job','car','house','cow','phone','bricks','jar','weld','job','stroller'];
+var VIL=['Весь район','с. Ала-Бука','с. Кок-Таш','с. Сары-Талаа','с. Ак-Там','с. Ак-Коргон','с. Баястан','с. 1-Май','с. Орток-Бел','с. Келте','с. Кок-Серек','с. Тенги','с. Орукту'];
+var SB=null,me=null,ads=[],loaded=false,favs=ld('am_fav',[]),st={v:'home',cat:0,vil:'',q:'',sort:'0'};
+function ld(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function $(s){return document.querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function has(a,f){return(a.f||'').split(',').indexOf(f)>-1}
+function price(a){if(has(a,'free'))return 'Бесплатно';if(has(a,'neg')||!a.p)return 'Договорная';return Math.round(a.p).toLocaleString('ru-RU')+' сом'}
+function ago(ts){var d=new Date(ts),n=new Date(),h=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);if(d.toDateString()===n.toDateString())return 'Сегодня, '+h;var k=Math.floor((n-d)/864e5);return k<=1?'Вчера':k+' дн. назад'}
+function toast(m){var e=$('#toast');e.textContent=m;e.classList.remove('hidden');clearTimeout(toast.h);toast.h=setTimeout(function(){e.classList.add('hidden')},2400)}
+function openM(h){$('#mbox').innerHTML=h;$('#modal').classList.remove('hidden');$('#modal').classList.add('flex');document.body.style.overflow='hidden'}
+function closeM(){$('#modal').classList.add('hidden');$('#modal').classList.remove('flex');document.body.style.overflow=''}
+function mapRow(r){return{id:r.id,t:r.title,c:+r.cat||0,p:+r.price||0,v:r.village||'',k:r.kind,ts:Date.parse(r.created_at),f:r.flags||'',d:r.descr||'',sp:r.specs||'',n:r.seller||'',ph:r.phone||'',img:r.images||[],sold:r.sold,hidden:!!r.hidden,mine:!!(me&&r.owner===me.id)}}
+async function loadAds(){if(!SB)return;try{var r=await SB.from('ads').select('*').order('created_at',{ascending:false}).limit(300);if(r.error)toast(r.error.message);ads=(r.data||[]).map(mapRow)}catch(e){ads=[]}loaded=true;render()}
+function updAuth(){$('#au').textContent=me?'Выйти · '+(me.email||'').split('@')[0]:'Войти'}
+function list(){var r=ads.filter(function(a){return !a.hidden||a.mine});
+ if(st.v==='fav')r=r.filter(function(a){return favs.indexOf(a.id+'')>-1});
+ if(st.v==='mine')r=r.filter(function(a){return a.mine});
+ if(st.cat)r=r.filter(function(a){return a.c===st.cat});
+ if(st.vil)r=r.filter(function(a){return a.v===st.vil});
+ if(st.q){var q=st.q.toLowerCase();r=r.filter(function(a){return (a.t+' '+a.d).toLowerCase().indexOf(q)>-1})}
+ var s=st.sort,pv=function(a){return has(a,'free')?0:a.p};
+ r.sort(function(a,b){if(s==='2')return pv(a)-pv(b);if(s==='3')return pv(b)-pv(a);if(s==='0'&&has(a,'vip')!==has(b,'vip'))return has(b,'vip')-has(a,'vip');return b.ts-a.ts});
+ return r}
+function card(a){var f=favs.indexOf(a.id+'')>-1;
+ return'<article data-act="open" data-id="'+a.id+'" class="bg-white rounded-2xl overflow-hidden shadow-sm cursor-pointer'+(has(a,'vip')?' ring-2 ring-amber-400':'')+(a.sold?' opacity-60':'')+'">'+
+ '<div class="relative aspect-[4/3] bg-green-50 grid place-items-center text-5xl">'+(a.img[0]?'<img src="'+a.img[0]+'" alt="" loading="lazy" class="w-full h-full object-cover">':(C[a.c]||C[0])[1])+
+ '<button data-act="favt" data-id="'+a.id+'" aria-label="В избранное" class="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 text-lg leading-none '+(f?'text-red-500':'text-gray-400')+'">'+(f?'♥':'♡')+'</button>'+
+ (has(a,'vip')?'<span class="absolute top-2 left-2 bg-amber-400 text-amber-950 text-[10px] font-bold rounded-full px-2 py-0.5">VIP</span>':'')+
+ (a.sold?'<span class="absolute bottom-2 left-2 bg-gray-800 text-white text-[10px] font-bold rounded-full px-2 py-0.5">ПРОДАНО</span>':'')+'</div>'+
+ '<div class="p-2.5"><div class="font-bold text-[15px]">'+price(a)+'</div><div class="text-sm text-gray-700 line-clamp-2 leading-snug">'+esc(a.t)+'</div><div class="text-[11px] text-gray-400 mt-1">'+esc(a.v)+' · '+ago(a.ts)+'</div></div></article>'}
+function render(){
+ $('#cats').innerHTML=C.map(function(c,i){var on=st.cat===i;return'<button data-act="cat" data-i="'+i+'" class="flex flex-col items-center gap-1 shrink-0 w-[68px]"><span class="w-12 h-12 rounded-full grid place-items-center text-2xl '+(on?'bg-green-600 ring-2 ring-green-200':'bg-green-50')+'">'+c[1]+'</span><span class="text-[11px] leading-tight text-center '+(on?'text-green-700 font-semibold':'text-gray-600')+'">'+c[0]+'</span></button>'}).join('');
+ var r=list();$('#ttl').textContent=st.v==='fav'?'Избранное':st.v==='mine'?'Мои объявления':st.cat?C[st.cat][0]:'Свежие объявления';
+ $('#feed').innerHTML=!loaded?'<p class="col-span-full text-center text-gray-400 py-16">Загрузка…</p>':r.length?r.map(card).join(''):'<p class="col-span-full text-center text-gray-400 py-16">Здесь пока пусто</p>'}
+function phoneDigits(p){var d=String(p).replace(/\D/g,'');if(d.indexOf('996')===0&&d.length===12)d=d.slice(3);if(d[0]==='0'&&d.length===10)d=d.slice(1);return d}
+function fmtPh(d){return'+996 ('+d.slice(0,3)+') '+d.slice(3,5)+'-'+d.slice(5,7)+'-'+d.slice(7,9)}
+function detail(id){var a=ads.filter(function(x){return x.id+''===id})[0];if(!a)return;
+ var im=a.img.length?a.img.map(function(s){return'<img src="'+s+'" alt="" class="w-full shrink-0 snap-center aspect-[4/3] object-cover">'}).join(''):'<div class="w-full aspect-[4/3] bg-green-50 grid place-items-center text-7xl">'+(C[a.c]||C[0])[1]+'</div>';
+ var tg=[['torg','Возможен торг'],['swap','Обмен'],['del','Доставка']].filter(function(x){return has(a,x[0])}).map(function(x){return'<span class="text-xs bg-gray-100 rounded-full px-2.5 py-1">'+x[1]+'</span>'}).join('');
+ openM('<div class="relative"><div class="flex overflow-x-auto snap-x snap-mandatory">'+im+'</div><button data-act="close" class="absolute top-3 left-3 w-9 h-9 rounded-full bg-white/90 text-xl leading-none shadow" aria-label="Закрыть">✕</button></div>'+
+ '<div class="p-4 space-y-3"><div class="flex items-start justify-between gap-2"><div class="text-2xl font-extrabold">'+price(a)+'</div><button data-act="favt" data-id="'+a.id+'" data-m="1" class="text-2xl '+(favs.indexOf(a.id+'')>-1?'text-red-500':'text-gray-400')+'">'+(favs.indexOf(a.id+'')>-1?'♥':'♡')+'</button></div>'+
+ '<h3 class="text-lg font-semibold leading-snug">'+esc(a.t)+'</h3><div class="flex flex-wrap gap-1.5">'+(a.sp?'<span class="text-xs bg-green-50 text-green-700 rounded-full px-2.5 py-1">'+esc(a.sp)+'</span>':'')+tg+'</div>'+
+ '<div class="text-sm text-gray-500">'+esc(a.v)+' · '+ago(a.ts)+'</div>'+(a.d?'<p class="text-[15px] whitespace-pre-line">'+esc(a.d)+'</p>':'')+
+ '<div class="bg-gray-50 rounded-2xl p-3 flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-green-600 text-white grid place-items-center font-bold">'+esc((a.n||'?')[0].toUpperCase())+'</div><div class="font-medium">'+esc(a.n||'Продавец')+'</div></div>'+
+ '<div id="phb"><button data-act="phone" data-id="'+a.id+'" class="w-full bg-green-600 text-white rounded-2xl py-3.5 font-semibold">Показать телефон</button></div>'+
+ (a.mine?'<button data-act="del" data-id="'+a.id+'" class="w-full border border-red-300 text-red-600 rounded-2xl py-3 font-medium">Удалить объявление</button>':'')+'</div>')}
+function showPhone(id){var a=ads.filter(function(x){return x.id+''===id})[0],d=phoneDigits(a.ph);if(d.length<9){$('#phb').innerHTML='<p class="text-center text-gray-500">Телефон не указан</p>';return}
+ $('#phb').innerHTML='<div class="text-center text-xl font-bold mb-2">'+fmtPh(d)+'</div><div class="grid grid-cols-'+(has(a,'wa')?2:1)+' gap-2"><a href="tel:+996'+d+'" class="text-center bg-green-600 text-white rounded-2xl py-3 font-semibold">Позвонить</a>'+(has(a,'wa')?'<a href="https://wa.me/996'+d+'" target="_blank" rel="noopener" class="text-center bg-emerald-500 text-white rounded-2xl py-3 font-semibold">WhatsApp</a>':'')+'</div>'}
+async function delAd(id){if(!confirm('Удалить объявление?'))return;var r=await SB.from('ads').delete().eq('id',id);if(r.error){toast(r.error.message);return}closeM();toast('Удалено');loadAds()}
+function authForm(mode,note){var ic='w-full border rounded-xl px-3 py-3 text-sm',up=mode==='up';
+ openM('<div class="p-5 space-y-3"><div class="flex justify-between"><h3 class="text-xl font-bold">'+(up?'Регистрация':'Вход')+'</h3><button data-act="close" class="text-3xl text-gray-400 leading-none">×</button></div>'+(note?'<p class="text-sm text-green-700 bg-green-50 rounded-xl p-2.5">'+note+'</p>':'')+
+ '<input id="ae" type="email" class="'+ic+'" placeholder="Эл. почта" autocomplete="email"><input id="ap" type="password" class="'+ic+'" placeholder="Пароль (от 6 символов)" autocomplete="'+(up?'new-password':'current-password')+'"><p id="aer" class="text-red-600 text-sm min-h-[18px]"></p>'+
+ '<button data-act="doauth" data-m="'+mode+'" class="w-full bg-green-600 text-white rounded-2xl py-3.5 font-semibold">'+(up?'Зарегистрироваться':'Войти')+'</button><button data-act="authsw" data-m="'+(up?'in':'up')+'" class="w-full text-sm text-green-700 underline">'+(up?'Уже есть аккаунт? Войти':'Нет аккаунта? Регистрация')+'</button></div>')}
+async function doAuth(mode){var e=$('#ae').value.trim(),p=$('#ap').value,er=$('#aer');er.textContent='';try{var r=mode==='up'?await SB.auth.signUp({email:e,password:p}):await SB.auth.signInWithPassword({email:e,password:p});if(r.error){er.textContent=r.error.message;return}if(mode==='up'&&!r.data.session){er.textContent='Проверьте почту, подтвердите адрес и войдите';return}closeM();toast('Готово')}catch(x){er.textContent='Нет связи с сервером'}}
+function addForm(){if(!me){authForm('in','Войдите, чтобы подать объявление');return}
+ var ic='w-full border rounded-xl px-3 py-3 text-sm',ck=function(id,l){return'<label class="flex items-center gap-1.5 text-sm"><input type="checkbox" id="'+id+'" class="w-5 h-5 accent-green-600"> '+l+'</label>'};
+ openM('<div class="p-5 space-y-3"><div class="flex justify-between"><h3 class="text-xl font-bold">Новое объявление</h3><button data-act="close" class="text-3xl text-gray-400 leading-none">×</button></div>'+
+ '<select id="fc" class="'+ic+'">'+C.slice(1).map(function(c,i){return'<option value="'+(i+1)+'">'+c[1]+' '+c[0]+'</option>'}).join('')+'</select>'+
+ '<input id="ft" class="'+ic+'" placeholder="Заголовок" maxlength="80">'+
+ '<div class="grid grid-cols-2 gap-2"><select id="fs" class="'+ic+'"><option>Новое</option><option>Б/у</option></select><select id="fv" class="'+ic+'">'+VIL.slice(1).map(function(v){return'<option>'+v+'</option>'}).join('')+'</select></div>'+
+ '<input id="fp" type="number" min="0" inputmode="numeric" class="'+ic+'" placeholder="Цена, сом"><div class="flex flex-wrap gap-x-4 gap-y-2">'+ck('f_neg','Договорная')+ck('f_torg','Возможен торг')+ck('f_swap','Обмен')+ck('f_free','Бесплатно')+ck('f_del','Доставка')+'</div>'+
+ '<textarea id="fd" rows="4" class="'+ic+'" placeholder="Подробное описание"></textarea>'+
+ '<div class="grid grid-cols-2 gap-2"><input id="fn" class="'+ic+'" placeholder="Ваше имя"><input id="fph" type="tel" inputmode="numeric" class="'+ic+'" placeholder="Телефон: 700 123 456"></div>'+ck('f_wa','Есть WhatsApp на этом номере')+ck('f_vip','Выделить как VIP (тестово бесплатно)')+
+ '<label class="block border-2 border-dashed rounded-xl p-3 text-center text-sm text-gray-500 cursor-pointer">📷 Добавить фото (до 4)<input id="fi" type="file" accept="image/*" multiple class="hidden"></label><div id="pv" class="flex gap-2"></div>'+
+ '<p id="fe" class="text-red-600 text-sm min-h-[18px]"></p><button data-act="publish" class="w-full bg-green-600 text-white rounded-2xl py-3.5 font-semibold">Опубликовать</button></div>');
+ $('#fi').onchange=function(){newImgs=[];$('#pv').innerHTML='';Array.prototype.slice.call(this.files,0,4).forEach(function(f){shrink(f,function(u){newImgs.push(u);$('#pv').insertAdjacentHTML('beforeend','<img src="'+u+'" class="w-16 h-16 rounded-lg object-cover">')})})}}
+var newImgs=[];
+function shrink(file,cb){var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.7))};im.src=r.result};r.readAsDataURL(file)}
+async function publish(){var g=function(i){return $('#'+i)},er=g('fe');er.textContent='';
+ var t=g('ft').value.trim(),n=g('fn').value.trim(),ph=phoneDigits(g('fph').value),fl=[];
+ ['neg','torg','swap','free','del','wa','vip'].forEach(function(k){if(g('f_'+k).checked)fl.push(k)});
+ if(t.length<3){er.textContent='Введите заголовок (от 3 символов)';return}
+ if(!g('fp').value&&fl.indexOf('neg')<0&&fl.indexOf('free')<0){er.textContent='Укажите цену или отметьте «Договорная» / «Бесплатно»';return}
+ if(n.length<2){er.textContent='Введите имя';return}
+ if(ph.length!==9){er.textContent='Введите номер: 9 цифр после +996';return}
+ var cat=+g('fc').value;
+ var r=await SB.from('ads').insert({title:t,cat:cat,price:+g('fp').value||0,village:g('fv').value,kind:KIND[cat],flags:fl.join(','),descr:g('fd').value.trim(),specs:g('fs').value,seller:n,phone:ph,images:newImgs,owner:me.id});
+ if(r.error){er.textContent=r.error.message;return}
+ newImgs=[];closeM();toast('Объявление опубликовано!');st.v='home';loadAds()}
+document.addEventListener('click',function(e){var el=e.target.closest('[data-act]');if(!el){if(e.target.id==='modal')closeM();return}
+ var a=el.dataset.act,id=el.dataset.id;
+ if(a==='open')detail(id);else if(a==='close')closeM();
+ else if(a==='cat'){st.cat=+el.dataset.i;st.v='home';render()}
+ else if(a==='home'){st.v='home';st.cat=0;render();scrollTo(0,0)}
+ else if(a==='fav'){st.v='fav';render()}
+ else if(a==='mine'){if(!me){authForm('in','Войдите, чтобы увидеть свои объявления');return}st.v='mine';render()}
+ else if(a==='favt'){var i=favs.indexOf(id);if(i>-1)favs.splice(i,1);else favs.push(id);try{localStorage.setItem('am_fav',JSON.stringify(favs))}catch(x){}if(el.dataset.m)detail(id);render()}
+ else if(a==='phone')showPhone(id);else if(a==='del')delAd(id);
+ else if(a==='add')addForm();else if(a==='publish')publish();
+ else if(a==='auth'){if(me){SB.auth.signOut();toast('Вы вышли')}else authForm('in')}
+ else if(a==='doauth')doAuth(el.dataset.m);else if(a==='authsw')authForm(el.dataset.m)});
+$('#q').oninput=function(){st.q=this.value.trim();render()};
+$('#sort').onchange=function(){st.sort=this.value;render()};
+$('#vil').innerHTML=VIL.map(function(v,i){return'<option value="'+(i?v:'')+'">'+v+'</option>'}).join('');
+$('#vil').onchange=function(){st.vil=this.value;render()};
+function startSB(){SB.auth.getSession().then(function(r){me=r.data.session?r.data.session.user:null;updAuth();loadAds()});SB.auth.onAuthStateChange(function(ev,se){me=se?se.user:null;updAuth();loadAds()})}
+function loadLib(u,i){if(i>=u.length){loaded=true;render();toast('Не удалось подключиться к серверу');return}var el=document.createElement('script');el.src=u[i];el.onload=function(){try{SB=window.supabase.createClient(SBURL,SBKEY);startSB()}catch(e){loadLib(u,i+1)}};el.onerror=function(){loadLib(u,i+1)};document.head.appendChild(el)}
+updAuth();render();
+loadLib(['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js','https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js','https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'],0);
+</script>
+</body>
+</html>
